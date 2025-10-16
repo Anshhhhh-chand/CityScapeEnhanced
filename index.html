@@ -3,13 +3,485 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Professional Static 3D City View</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Perfect Dynamic 3D Cityscape (Production Quality)</title>
     
+    <!-- Load Three.js Library -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Load OrbitControls for Camera Movement -->
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <!-- Load Post-Processing Libraries (Essential for Production Look) -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <!-- LuminosityHighPassShader is required by UnrealBloomPass -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/GammaCorrectionShader.js"></script>
+
+
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #000; 
+            font-family: 'Inter', sans-serif;
+        } 
+        canvas { 
+            display: block; 
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            z-index: 100;
+            text-shadow: 1px 1px 4px black;
+            font-size: 14px;
+        }
+        #info span {
+            font-weight: bold;
+            color: #ff8c00; /* Darker orange for better contrast */
+        }
+    </style>
 </head>
 <body>
-    <script src="script.js"></script>
+    <div id="info">
+        Move the camera: <span>Click & Drag</span> | Zoom: <span>Scroll Wheel</span> | **Cinematic Night Bloom Applied**
+    </div>
+
+    <script>
+        // --- Global Arrays and Setup ---
+        const cars = [];
+        const people = [];
+        let composer;
+        const clock = new THREE.Clock();
+
+        // --- 1. SCENE SETUP & CONTROLS ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+        
+        // FIX: Change to dark night sky color to prevent overexposure
+        renderer.setClearColor(0x0a1428); 
+        
+        // --- PRODUCTION QUALITY RENDERER SETTINGS ---
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping; // Cinematic Tone Mapping
+        renderer.toneMappingExposure = 1.2; // Slightly increase exposure
+        renderer.outputEncoding = THREE.sRGBEncoding; // Proper Color Space (r128 standard)
+
+        // FIX: Set fog to match dark clear color
+        scene.fog = new THREE.Fog(0x0a1428, 50, 200);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.screenSpacePanning = false;
+        controls.minDistance = 10;
+        controls.maxDistance = 150;
+        controls.maxPolarAngle = Math.PI / 2 - 0.1;
+
+        camera.position.set(30, 25, 40);
+        controls.target.set(0, 5, 0);
+        controls.update();
+
+        // --- 2. POST-PROCESSING SETUP ---
+        function initPostProcessing() {
+            composer = new THREE.EffectComposer(renderer);
+            composer.setPixelRatio(window.devicePixelRatio);
+
+            // 1. Render Pass: Draws the scene to the composer
+            composer.addPass(new THREE.RenderPass(scene, camera));
+
+            // 2. Unreal Bloom Pass: Adds a beautiful glow effect to bright elements
+            const bloomPass = new THREE.UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                1.0,    // strength (Increased slightly for a more dramatic night glow)
+                0.5,    // radius
+                0.05    // threshold (Only the very brightest elements, like the windows, will glow)
+            );
+            composer.addPass(bloomPass);
+
+            // 3. Gamma Correction: Fixes color mapping after post-processing
+            composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
+        }
+
+
+        // --- 3. ADVANCED LIGHTING (Night Theme) ---
+        // Soft ambient light to ensure dark areas aren't pure black
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.2); 
+        scene.add(ambientLight);
+
+        // Hemisphere light for subtle sky color
+        const hemisphereLight = new THREE.HemisphereLight(0x1a2b4d, 0x000000, 1.0);
+        scene.add(hemisphereLight);
+
+        // Directional 'Moon' light (Cool, low intensity)
+        const sunLight = new THREE.DirectionalLight(0x80bfff, 0.5); // Cool blue light
+        sunLight.position.set(50, 80, 50); // Higher position, like a distant moon
+        sunLight.castShadow = true;
+        
+        sunLight.shadow.mapSize.width = 4096;
+        sunLight.shadow.mapSize.height = 4096;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 150;
+        sunLight.shadow.camera.left = -60; sunLight.shadow.camera.right = 60;
+        sunLight.shadow.camera.top = 60; sunLight.shadow.camera.bottom = -60;
+        scene.add(sunLight);
+
+        // Visual sun marker (now a moon/distant light)
+        const sunSphere = new THREE.Mesh(
+            new THREE.SphereGeometry(3, 32, 32),
+            // Set to cool blue color
+            new THREE.MeshBasicMaterial({ color: 0x80bfff, emissive: 0x80bfff, emissiveIntensity: 1.0 }) 
+        );
+        sunSphere.position.copy(sunLight.position);
+        scene.add(sunSphere);
+
+        // --- 4. GROUND AND INFRASTRUCTURE (Unchanged) ---
+
+        const groundGeometry = new THREE.PlaneGeometry(200, 200);
+        const groundMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x111621, // Darker ground for night
+            roughness: 0.8,
+            metalness: 0.1 
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const roadWidth = 10;
+        const sidewalkWidth = 4;
+        const totalInfrastructureWidth = roadWidth + 2 * sidewalkWidth;
+        const depthOffset = 0.05;
+
+        const sidewalkMaterial = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.8 });
+        const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9, metalness: 0.05 });
+        const laneMarkingMaterial = new THREE.MeshBasicMaterial({ color: 0xFFFF00, emissive: 0xFFFF00, emissiveIntensity: 1.0 }); // Emissive for glow
+
+        // X-Axis Infrastructure
+        const sidewalkX = new THREE.Mesh(new THREE.BoxGeometry(200, depthOffset, totalInfrastructureWidth), sidewalkMaterial);
+        sidewalkX.position.set(0, depthOffset / 2, 0);
+        sidewalkX.receiveShadow = true;
+        scene.add(sidewalkX);
+
+        const roadX = new THREE.Mesh(new THREE.BoxGeometry(200, depthOffset * 2, roadWidth), roadMaterial);
+        roadX.position.set(0, depthOffset * 2 + depthOffset / 2, 0);
+        roadX.receiveShadow = true;
+        scene.add(roadX);
+
+        for (let i = -10; i < 10; i++) {
+            const mark = new THREE.Mesh(new THREE.BoxGeometry(2, depthOffset * 3, 0.2), laneMarkingMaterial);
+            mark.position.set(i * 10, depthOffset * 3 + depthOffset, 0);
+            scene.add(mark);
+        }
+
+        // Z-Axis Infrastructure
+        const sidewalkZ = new THREE.Mesh(new THREE.BoxGeometry(totalInfrastructureWidth, depthOffset, 200), sidewalkMaterial);
+        sidewalkZ.position.set(0, depthOffset / 2, 0);
+        sidewalkZ.receiveShadow = true;
+        scene.add(sidewalkZ);
+
+        const roadZ = new THREE.Mesh(new THREE.BoxGeometry(roadWidth, depthOffset * 2, 200), roadMaterial);
+        roadZ.position.set(0, depthOffset * 2 + depthOffset / 2, 0);
+        roadZ.receiveShadow = true;
+        scene.add(roadZ);
+
+        // --- 5. STATIC GEOMETRY (Buildings and Trees) ---
+
+        const buildingMaterials = [
+            new THREE.MeshStandardMaterial({ color: 0x1C1C1C, roughness: 0.7, metalness: 0.2 }),
+            new THREE.MeshStandardMaterial({ color: 0x2F4F4F, roughness: 0.6, metalness: 0.1 }),
+            new THREE.MeshStandardMaterial({ color: 0x363636, roughness: 0.8, metalness: 0.05 }),
+            new THREE.MeshStandardMaterial({ color: 0x464646, roughness: 0.5, metalness: 0.3 }),
+            new THREE.MeshStandardMaterial({ color: 0x292929, roughness: 0.7, metalness: 0.15 }),
+        ];
+
+        const windowMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x000000, // Very dark glass
+            transparent: true, 
+            opacity: 0.8, 
+            roughness: 0.2, 
+            metalness: 0.8 
+        });
+        
+        // --- CRITICAL FOR BLOOM --- Lit Windows with high emissiveIntensity
+        const litWindowMaterial = new THREE.MeshStandardMaterial({
+            color: 0xFFA500, 
+            emissive: 0xFFA500,
+            emissiveIntensity: 2.0, // HIGH INTENSITY for Bloom effect
+            roughness: 0.2, 
+            metalness: 0.8
+        });
+
+        function createDetailedBuilding(x, z, height, width, depth, materialIndex) {
+            const buildingColor = buildingMaterials[materialIndex % buildingMaterials.length];
+            const buildingGeometry = new THREE.BoxGeometry(width, height, depth);
+            const buildingMesh = new THREE.Mesh(buildingGeometry, buildingColor);
+            buildingMesh.position.set(x, height / 2, z);
+            buildingMesh.castShadow = true;
+            buildingMesh.receiveShadow = true;
+            scene.add(buildingMesh);
+
+            const windowWidth = width * 0.1;
+            const windowHeight = height * 0.05;
+            const windowDepth = 0.1;
+            const windowSpacingX = width * 0.2;
+            const windowSpacingY = height * 0.1;
+
+            const sides = [
+                { dir: 'z', offset: depth / 2 + windowDepth / 2, rotation: 0 },
+                { dir: 'z', offset: -depth / 2 - windowDepth / 2, rotation: Math.PI },
+                { dir: 'x', offset: width / 2 + windowDepth / 2, rotation: Math.PI / 2 },
+                { dir: 'x', offset: -width / 2 - windowDepth / 2, rotation: -Math.PI / 2 }
+            ];
+
+            sides.forEach(side => {
+                for (let i = -Math.floor(width / windowSpacingX / 2) + 1; i < Math.floor(width / windowSpacingX / 2); i++) {
+                    for (let j = -Math.floor(height / windowSpacingY / 2) + 1; j < Math.floor(height / windowSpacingY / 2); j++) {
+                        if (Math.random() < 0.9) {
+                            // Only 20% of windows are lit for a realistic night look
+                            const currentWindowMaterial = Math.random() < 0.2 ? litWindowMaterial : windowMaterial; 
+                            const windowGeometry = new THREE.BoxGeometry(windowWidth, windowHeight, windowDepth);
+                            const windowMesh = new THREE.Mesh(windowGeometry, currentWindowMaterial);
+
+                            if (side.dir === 'z') {
+                                windowMesh.position.set(x + i * windowSpacingX, height / 2 + j * windowSpacingY, z + side.offset);
+                            } else {
+                                windowMesh.position.set(x + side.offset, height / 2 + j * windowSpacingY, z + i * windowSpacingX);
+                            }
+                            windowMesh.rotation.y = side.rotation;
+                            windowMesh.castShadow = true;
+                            scene.add(windowMesh);
+                        }
+                    }
+                }
+            });
+        }
+
+        function createRealisticTree(x, z, scale = 1) {
+            const trunkGeometry = new THREE.CylinderGeometry(0.5 * scale, 0.7 * scale, 5 * scale, 8);
+            const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x2E1D16, roughness: 0.9 }); // Darker trunk
+            const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+            trunk.position.set(x, (5 * scale) / 2, z);
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            scene.add(trunk);
+
+            const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x194D19, roughness: 0.7, metalness: 0.1 }); // Darker leaves
+            const leafCluster = new THREE.Group();
+
+            for(let i=0; i<5; i++) {
+                const sphereGeometry = new THREE.SphereGeometry(2 * scale * (Math.random() * 0.5 + 0.75), 16, 16);
+                const sphere = new THREE.Mesh(sphereGeometry, leafMaterial);
+                sphere.position.set(
+                    (Math.random() - 0.5) * 2 * scale,
+                    (Math.random() * 2 + 1) * scale,
+                    (Math.random() - 0.5) * 2 * scale
+                );
+                sphere.castShadow = true;
+                sphere.receiveShadow = true;
+                leafCluster.add(sphere);
+            }
+            leafCluster.position.set(x, 5 * scale, z);
+            scene.add(leafCluster);
+        }
+
+        // Generate City Layout
+        const cityGridSize = 5; 
+        const buildingSpacing = 18; 
+
+        for (let i = -cityGridSize; i <= cityGridSize; i++) {
+            for (let j = -cityGridSize; j <= cityGridSize; j++) {
+                if (Math.abs(i * buildingSpacing) > totalInfrastructureWidth / 2 + 5 || Math.abs(j * buildingSpacing) > totalInfrastructureWidth / 2 + 5) {
+                    if (Math.random() < 0.6) {
+                        const height = Math.random() * 30 + 10;
+                        const width = Math.random() * 8 + 4;
+                        const depth = Math.random() * 8 + 4;
+                        const materialIndex = Math.floor(Math.random() * buildingMaterials.length);
+                        
+                        createDetailedBuilding(i * buildingSpacing + (Math.random()-0.5)*5, j * buildingSpacing + (Math.random()-0.5)*5, height, width, depth, materialIndex);
+                    } else if (Math.random() < 0.8) {
+                        createRealisticTree(i * buildingSpacing + (Math.random()-0.5)*5, j * buildingSpacing + (Math.random()-0.5)*5, Math.random() * 1.5 + 1);
+                    }
+                }
+            }
+        }
+
+
+        // --- 6. DYNAMIC OBJECTS: PERFECT CARS (Unchanged) ---
+
+        function createRealisticCar(color, speed, direction) {
+            const carGroup = new THREE.Group();
+            
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: color, roughness: 0.2, metalness: 0.9, flatShading: false });
+            const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x000000, transparent: true, opacity: 0.7, roughness: 0.1, metalness: 0.9 });
+            const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.8, 1.8), bodyMaterial);
+            chassis.position.y = 0.4;
+            carGroup.add(chassis);
+
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1, 1.6), windowMaterial);
+            cabin.position.set(0.5, 1.25, 0);
+            carGroup.add(cabin);
+
+            const wheelGeometry = new THREE.CylinderGeometry(0.4, 0.4, 0.4, 10);
+            const wheelPositions = [
+                [1.7, 0.4, 1.1], [-1.7, 0.4, 1.1],
+                [1.7, 0.4, -1.1], [-1.7, 0.4, -1.1]
+            ];
+            wheelPositions.forEach(pos => {
+                const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
+                wheel.rotation.z = Math.PI / 2;
+                wheel.position.set(pos[0], pos[1], pos[2]);
+                carGroup.add(wheel);
+            });
+
+            carGroup.traverse(obj => { if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; } });
+
+            carGroup.userData = { speed: speed, direction: direction, min: -120, max: 120 };
+            
+            if (direction === 'X') {
+                carGroup.position.set(carGroup.userData.min, 0, roadWidth / 4 * (Math.random() < 0.5 ? 1 : -1));
+                if (carGroup.position.z < 0) carGroup.rotation.y = Math.PI;
+            } else {
+                carGroup.position.set(roadWidth / 4 * (Math.random() < 0.5 ? 1 : -1), 0, carGroup.userData.min);
+                carGroup.rotation.y = Math.PI / 2;
+                if (carGroup.position.x < 0) carGroup.rotation.y = -Math.PI / 2;
+            }
+
+            scene.add(carGroup);
+            cars.push(carGroup);
+        }
+
+        createRealisticCar(0xFF0000, 0.25, 'X'); 
+        createRealisticCar(0x0000FF, 0.3, 'Z');
+        createRealisticCar(0x00FF00, 0.18, 'X');
+        createRealisticCar(0xFFFF00, 0.22, 'Z');
+        createRealisticCar(0x8A2BE2, 0.28, 'X');
+        createRealisticCar(0xFFA500, 0.15, 'Z');
+
+        // --- 7. DYNAMIC OBJECTS: PERFECT PEOPLE (Unchanged) ---
+
+        function createDetailedPerson(color, speed, lane) {
+            const personGroup = new THREE.Group();
+            
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color: color, roughness: 0.7 });
+            const headMaterial = new THREE.MeshStandardMaterial({ color: 0xFCE6C9, roughness: 0.5 }); 
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), headMaterial);
+            head.position.y = 2.1;
+            personGroup.add(head);
+
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.5, 8), bodyMaterial);
+            torso.position.y = 1.3;
+            personGroup.add(torso);
+
+            const legMaterial = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.7 });
+            const legGeometry = new THREE.CylinderGeometry(0.15, 0.15, 1, 6);
+            
+            const legL = new THREE.Mesh(legGeometry, legMaterial);
+            legL.position.set(0.15, 0.5, 0);
+            personGroup.add(legL);
+
+            const legR = new THREE.Mesh(legGeometry, legMaterial);
+            legR.position.set(-0.15, 0.5, 0);
+            personGroup.add(legR);
+
+            personGroup.traverse(obj => { if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; } });
+
+            personGroup.userData = { speed: speed, lane: lane, min: -120, max: 120, timeOffset: Math.random() * 10 };
+            
+            const zOffset = roadWidth / 2 + 1 + Math.random() * (sidewalkWidth - 2);
+            if (lane === 'X') {
+                personGroup.position.set(personGroup.userData.min, 0, zOffset * (Math.random() < 0.5 ? 1 : -1)); 
+            } else {
+                personGroup.position.set(zOffset * (Math.random() < 0.5 ? 1 : -1), 0, personGroup.userData.min);
+                personGroup.rotation.y = Math.PI / 2;
+            }
+
+            scene.add(personGroup);
+            people.push(personGroup);
+        }
+
+        createDetailedPerson(0x800080, 0.08, 'X'); 
+        createDetailedPerson(0xFFA500, 0.09, 'Z');
+        createDetailedPerson(0x2E8B57, 0.07, 'X');
+        createDetailedPerson(0x6A5ACD, 0.06, 'Z');
+        createDetailedPerson(0x8B4513, 0.05, 'X');
+        createDetailedPerson(0xDC143C, 0.10, 'Z');
+
+
+        // --- 8. MOVEMENT LOGIC (Unchanged) ---
+
+        function updateDynamicObjects() {
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+            
+            cars.forEach(car => {
+                if (car.userData.direction === 'X') {
+                    car.position.x += car.userData.speed;
+                    if (car.position.x > car.userData.max) { car.position.x = car.userData.min; }
+                } else {
+                    car.position.z += car.userData.speed;
+                    if (car.position.z > car.userData.max) { car.position.z = car.userData.min; }
+                }
+            });
+
+            people.forEach(person => {
+                const step = delta * 5; 
+                if (person.userData.lane === 'X') {
+                    person.position.x += person.userData.speed * step;
+                    if (person.position.x > person.userData.max) person.position.x = person.userData.min;
+                } else {
+                    person.position.z += person.userData.speed * step;
+                    if (person.position.z > person.userData.max) person.position.z = person.userData.min;
+                }
+                
+                person.position.y = 0.05 * Math.sin((time + person.userData.timeOffset) * person.userData.speed * 50) + 1; 
+            });
+        }
+
+
+        // --- 9. RENDER LOOP (Now uses EffectComposer) ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            controls.update(); 
+            updateDynamicObjects(); 
+
+            // Use the composer for rendering to apply post-processing effects
+            if (composer) {
+                composer.render();
+            } else {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // --- 10. RESIZE HANDLER ---
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            if (composer) {
+                composer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+
+        // Start initialization when ready
+        window.onload = () => {
+            initPostProcessing();
+            animate();
+        };
+    </script>
 </body>
 </html>
